@@ -1,5 +1,6 @@
 import math
 
+import pytest
 from PIL import ImageFont
 
 from mosaico.assets.factory import create_asset
@@ -7,6 +8,7 @@ from mosaico.assets.text import TextAssetParams
 from mosaico.clip_makers.factory import make_clip
 from mosaico.clip_makers.text import (
     SystemFont,
+    _draw_text_image,
     _draw_text_shadow_image,
     _get_font_text_size,
     _get_system_fallback_font_name,
@@ -207,3 +209,36 @@ def test_empty_text_handling():
     assert clip is not None
     assert clip.size[0] >= 1  # Should have minimum width
     assert clip.size[1] >= 1  # Should have minimum height
+
+
+@pytest.mark.parametrize(
+    ("text", "line_height"),
+    [
+        ("Typography", 10),
+        ("First line\nSecond line\nTypography", 10),
+        ("First line\nSecond line\nTypography", 60),
+        ("\n".join(["Typography"] * 8), 10),
+    ],
+    ids=["single-line", "multiline", "large-line-height", "many-lines"],
+)
+def test_text_is_not_clipped(text, line_height):
+    """Test that the clip has the size the text takes when drawn on an oversized canvas."""
+    video_resolution = (1920, 1080)
+    params = TextAssetParams(font_size=48, line_height=line_height, shadow_opacity=0)
+    asset = create_asset("text", data=text, params=params)
+    font = _load_font(_get_system_fallback_font_name(), params.font_size)
+
+    clip = make_clip(asset, duration=1, video_resolution=video_resolution)
+
+    unclipped_image = _draw_text_image(
+        text=_wrap_text(text, font, round(video_resolution[0] * 0.9)),
+        text_size=video_resolution,
+        font=font,
+        line_height=line_height,
+        font_color=(0, 0, 0, 1),
+        align="left",
+        stroke_color="black",
+        stroke_width=0,
+    )
+    left, top, right, bottom = unclipped_image.getbbox()
+    assert clip.size == (right - left, bottom - top)

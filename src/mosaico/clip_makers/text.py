@@ -99,7 +99,7 @@ class TextClipMaker(BaseClipMaker[BaseTextAsset]):
         font = _load_font(params.font_family, params.font_size)
         text = asset.to_string()
         wrapped_text = _wrap_text(text, font, round(max_width * 0.9), params.stroke_width)
-        text_size = _get_font_text_size(
+        text_size = _get_text_canvas_size(
             wrapped_text, font, line_height=params.line_height, stroke_width=params.stroke_width, align=params.align
         )
 
@@ -385,6 +385,20 @@ def _rebalance_wrapped_lines(
             prev_words = candidate_prev.split()
 
     return balanced
+
+
+def _get_text_canvas_size(
+    text: str, font: ImageFont.FreeTypeFont, *, line_height: int, stroke_width: float, align: str
+) -> tuple[int, int]:
+    """
+    Get a canvas size that fits the multiline text drawn from the origin, plus one line of room for the shadow.
+    """
+    draw = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    _, _, right, bottom = draw.multiline_textbbox(
+        (0, 0), text, font=font, spacing=line_height, stroke_width=round(stroke_width), align=align
+    )
+    margin = sum(font.getmetrics())
+    return math.ceil(right) + margin, math.ceil(bottom) + margin
 
 
 def _draw_text_image(
